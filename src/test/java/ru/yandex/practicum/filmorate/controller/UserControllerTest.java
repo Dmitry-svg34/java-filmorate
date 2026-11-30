@@ -45,8 +45,9 @@ class UserControllerTest {
 
         mockMvc.perform(get("/users/{id}", createdUser.getId()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.name").value("Test User"));
+                .andExpect(jsonPath("$.name").value("Temp User"));
     }
+
 
     @Test
     void testUpdateUser() throws Exception {
