@@ -20,22 +20,20 @@ class ValidationExceptionIntegrationTest {
     private MockMvc mockMvc;
 
     @Test
-    void testValidationException_MissingNameField() throws Exception {
-        // Given: некорректные данные пользователя (отсутствует поле name)
+    void testValidationException_MissingLoginField() throws Exception {
         String invalidUserJson = "{\n" +
-                "  \"email\": \"invalid-email\",\n" +
-                "  \"login\": \"test\"\n" +
+                "  \"email\": \"valid@example.com\",\n" +
+                "  \"name\": \"Test User\",\n" +
+                "  \"birthday\": \"2000-01-01\"\n" +
                 "}";
 
-        // When: пытаемся создать пользователя с неполными данными
-        // Then: проверяем ответ валидации
         mockMvc.perform(post("/users")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(invalidUserJson))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("Validation Error"))
-                .andExpect(jsonPath("$.message").value(containsString("name")))
-                .andExpect(jsonPath("$.message").value(containsString("must not be null")))
+                .andExpect(jsonPath("$.message").value(containsString("login")))
+                .andExpect(jsonPath("$.message").value(containsString("Login must not be blank")))
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.timestamp").isNumber())
                 .andExpect(jsonPath("$.timestamp").value(greaterThan(0L)))
@@ -44,7 +42,6 @@ class ValidationExceptionIntegrationTest {
 
     @Test
     void testValidationException_InvalidEmailFormat() throws Exception {
-        // Given: некорректный email (не соответствует формату)
         String invalidUserJson = "{\n" +
                 "  \"email\": \"not-an-email\",\n" +
                 "  \"login\": \"testuser\",\n" +
@@ -52,15 +49,13 @@ class ValidationExceptionIntegrationTest {
                 "  \"birthday\": \"2000-01-01\"\n" +
                 "}";
 
-        // When: пытаемся создать пользователя с некорректным email
-        // Then: проверяем обработку ошибки формата email
         mockMvc.perform(post("/users")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(invalidUserJson))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("Validation Error"))
                 .andExpect(jsonPath("$.message").value(containsString("email")))
-                .andExpect(jsonPath("$.message").value(containsString("must be a well-formed email address")))
+                .andExpect(jsonPath("$.message").value(containsString("Email must be a well-formed email address")))
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.timestamp").isNumber())
                 .andExpect(jsonPath("$.timestamp").value(greaterThan(0L)))
