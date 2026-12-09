@@ -18,7 +18,7 @@ import java.util.stream.Collectors;
 @RestControllerAdvice
 public class ErrorHandler {
 
-    @ExceptionHandler(MethodArgumentNotValidException.class)
+    @ExceptionHandler
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public Map<String, Object> handleMethodArgumentNotValid(final MethodArgumentNotValidException e) {
         String message = e.getBindingResult().getFieldErrors().stream()
@@ -28,28 +28,28 @@ public class ErrorHandler {
         return buildErrorResponse("Validation Error", message, HttpStatus.BAD_REQUEST);
     }
 
-    @ExceptionHandler(ValidationException.class)
+    @ExceptionHandler
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public Map<String, Object> handleValidationException(final ValidationException e) {
         log.warn("Ошибка валидации (400): {}", e.getMessage());
         return buildErrorResponse("Validation Error", e.getMessage(), HttpStatus.BAD_REQUEST);
     }
 
-    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    @ExceptionHandler
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public Map<String, Object> handleTypeMismatch(final MethodArgumentTypeMismatchException e) {
         log.warn("Ошибка преобразования параметра (400): {}", e.getMessage());
         return buildErrorResponse("Bad Request", e.getMessage(), HttpStatus.BAD_REQUEST);
     }
 
-    @ExceptionHandler(NotFoundException.class)
+    @ExceptionHandler
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public Map<String, Object> handleNotFoundException(final NotFoundException e) {
         log.warn("Объект не найден (404): {}", e.getMessage());
         return buildErrorResponse("Not Found", e.getMessage(), HttpStatus.NOT_FOUND);
     }
 
-    @ExceptionHandler(Throwable.class)
+    @ExceptionHandler
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public Map<String, Object> handleThrowable(final Throwable e) {
         log.error("Внутренняя ошибка сервера (500): ", e);
