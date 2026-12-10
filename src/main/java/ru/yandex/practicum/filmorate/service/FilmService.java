@@ -1,77 +1,95 @@
 package ru.yandex.practicum.filmorate.service;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import ru.yandex.practicum.filmorate.exception.NotFoundException;
 import ru.yandex.practicum.filmorate.exception.ValidationException;
 import ru.yandex.practicum.filmorate.model.Film;
 import ru.yandex.practicum.filmorate.storage.FilmStorage;
+import ru.yandex.practicum.filmorate.storage.UserStorage;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class FilmService {
-    private final FilmStorage filmStorage;
+    private static final LocalDate CINEMA_BIRTHDAY = LocalDate.of(1895, 12, 28);
 
-    public FilmService(FilmStorage filmStorage) {
-        this.filmStorage = filmStorage;
+    private final FilmStorage filmStorage;
+    private final UserStorage userStorage;
+
+    public Collection<Film> findAll() {
+        return filmStorage.findAll();
     }
 
-    public Film validateFilm(Film film) {
-        if (film.getName() == null || film.getName().isBlank()) {
-            throw new ValidationException("Название не может быть пустым");
+    public Film findById(Long id) {
+        return filmStorage.findById(id)
+                .orElseThrow(() -> new NotFoundException("Фильм с id=" + id + " не найден"));
+    }
+
+    public Film create(Film film) {
+        validateFilm(film);
+        return filmStorage.create(film);
+    }
+
+    public Film update(Film film) {
+        validateFilm(film);
+        return filmStorage.update(film);
+    }
+
+    public void validateFilm(Film film) {
+        if (film == null) {
+            throw new ValidationException("Фильм не может быть null");
         }
-        if (film.getReleaseDate() != null && film.getReleaseDate().isBefore(LocalDate.of(1895, 12, 28))) {
+        if (film.getName() == null || film.getName().isBlank()) {
+            throw new ValidationException("Название фильма не может быть пустым");
+        }
+        if (film.getDescription() != null && film.getDescription().length() > 200) {
+            throw new ValidationException("Максимальная длина описания — 200 символов");
+        }
+        if (film.getReleaseDate() != null && film.getReleaseDate().isBefore(CINEMA_BIRTHDAY)) {
             throw new ValidationException("Дата релиза не может быть раньше 28 декабря 1895 года");
         }
-        return film;
-    }
-
-    public Film addFilm(Film film) {
-        validateFilm(film);
-        Film created = filmStorage.save(film);
-        log.info("Film added: {}", created.getName());
-        return created;
-    }
-
-    public Film updateFilm(Film film) {
-        validateFilm(film);
-        if (film.getId() == null || filmStorage.getFilmById(film.getId()).isEmpty()) {
-            throw new NotFoundException("Film not found");
-        }
-        Film updated = filmStorage.save(film);
-        log.info("Film updated: {}", updated.getName());
-        return updated;
-    }
-
-    public List<Film> getAllFilms() {
-        return filmStorage.getAllFilms();
-    }
-
-    public Film getFilmById(long id) {
-        return filmStorage.getFilmById(id)
-                .orElseThrow(() -> new NotFoundException("Film not found"));
-    }
-
-    public void addLike(long filmId, long userId) {
-        Film film = getFilmById(filmId);
-        if (!film.getLikes().contains(userId)) {
-            film.getLikes().add(userId);
+        if (film.getDuration() != null && film.getDuration() <= 0) {
+            throw new ValidationException("Продолжительность фильма должна быть положительной");
         }
     }
 
-    public void removeLike(long filmId, long userId) {
-        Film film = getFilmById(filmId);
-        film.getLikes().remove(Long.valueOf(userId));
+    public void addLike(Long filmId, Long userId) {
+        Film film = findById(filmId);
+        checkUserExists(userId);
+
+        film.getLikes().add(userId);
+        log.info("Пользователь {} поставил лайк фильму {}", userId, filmId);
+    }
+
+    public void removeLike(Long filmId, Long userId) {
+        Film film = findById(filmId);
+        checkUserExists(userId);
+
+        film.getLikes().remove(userId);
+        log.info("Пользователь {} удалил лайк у фильма {}", userId, filmId);
     }
 
     public List<Film> getPopularFilms(int count) {
-        return filmStorage.getAllFilms().stream()
+        if (count <= 0) {
+            throw new ValidationException("Параметр count должен быть положительным числом");
+        }
+        return filmStorage.findAll().stream()
                 .sorted(Comparator.comparingInt((Film f) -> f.getLikes().size()).reversed())
                 .limit(count)
-                .toList();
+                .collect(Collectors.toList());
+    }
+
+    private void checkUserExists(Long userId) {
+        if (userStorage.findById(userId).isEmpty()) {
+            throw new NotFoundException("Пользователь с id=" + userId + " не найден");
+        }
     }
 }

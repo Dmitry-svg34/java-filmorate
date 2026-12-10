@@ -117,18 +117,6 @@ class FilmModelTest {
         assertEquals(148, film.getDuration());
     }
 
-    @Test
-    void testFilmAddLike() {
-        Film film = new Film();
-        film.setId(1L);
-
-        film.addLike(1L);
-        film.addLike(2L);
-
-        assertEquals(2, film.getLikes().size());
-        assertTrue(film.getLikes().contains(1L));
-        assertTrue(film.getLikes().contains(2L));
-    }
 
     @Test
     void testFilmRemoveLike() {

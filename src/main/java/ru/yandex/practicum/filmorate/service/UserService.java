@@ -1,83 +1,112 @@
 package ru.yandex.practicum.filmorate.service;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import ru.yandex.practicum.filmorate.exception.NotFoundException;
 import ru.yandex.practicum.filmorate.exception.ValidationException;
 import ru.yandex.practicum.filmorate.model.User;
+import ru.yandex.practicum.filmorate.storage.InMemoryUserStorage;
+import ru.yandex.practicum.filmorate.storage.UserStorage;
 
 import java.time.LocalDate;
-import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Set;
+import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 public class UserService {
-    private static final Logger log = LoggerFactory.getLogger(UserService.class);
-    private final Map<Long, User> users = new ConcurrentHashMap<>();
-    private long nextId = 1L;
+    private final UserStorage userStorage;
 
-    public User createUser(User user) {
+    public UserService() {
+        this.userStorage = new InMemoryUserStorage();
+    }
+
+    @Autowired
+    public UserService(UserStorage userStorage) {
+        this.userStorage = userStorage;
+    }
+
+    public Collection<User> findAll() {
+        return userStorage.findAll();
+    }
+
+    public User findById(Long id) {
+        return userStorage.findById(id)
+                .orElseThrow(() -> new NotFoundException("Пользователь с id=" + id + " не найден"));
+    }
+
+    public User create(User user) {
         validateUser(user);
-        user.setId(nextId++);
-        users.put(user.getId(), user);
-        log.info("User created with ID: {}", user.getId());
-        return user;
+        return userStorage.create(user);
     }
 
-    public User updateUser(User user) {
-        Long userId = user.getId();
-        if (userId == null || !users.containsKey(userId)) {
-            log.warn("Attempt to update non-existent user with ID: {}", userId);
-            throw new NotFoundException("User not found");
-        }
+    public User update(User user) {
         validateUser(user);
-        users.put(userId, user);
-        log.info("User updated with ID: {}", userId);
-        return user;
-    }
-
-    public List<User> getAllUsers() {
-        List<User> userList = new ArrayList<>(users.values());
-        log.info("Retrieved all users, count: {}", userList.size());
-        return userList;
-    }
-
-    public User getUserById(long id) {
-        User user = users.get(id);
-        if (user == null) {
-            throw new NotFoundException("User not found");
-        }
-        return user;
-    }
-
-    public void deleteUser(long id) {
-        if (!users.containsKey(id)) {
-            log.warn("Attempt to delete non-existent user with ID: {}", id);
-            throw new NotFoundException("User not found");
-        }
-        users.remove(id);
-        log.info("User with ID {} deleted", id);
+        return userStorage.update(user);
     }
 
     public void validateUser(User user) {
+        if (user == null) {
+            throw new ValidationException("Пользователь не может быть null");
+        }
         if (user.getEmail() == null || user.getEmail().isBlank() || !user.getEmail().contains("@")) {
-            log.warn("Validation failed: invalid email");
-            throw new ValidationException("Электронная почта не может быть пустой и должна содержать символ @");
+            throw new ValidationException("Некорректный email");
         }
         if (user.getLogin() == null || user.getLogin().isBlank() || user.getLogin().contains(" ")) {
-            log.warn("Validation failed: invalid login");
-            throw new ValidationException("Логин не может быть пустым и содержать пробелы");
-        }
-        if (user.getBirthday() != null && user.getBirthday().isAfter(LocalDate.now())) {
-            log.warn("Validation failed: birthday in future");
-            throw new ValidationException("Дата рождения не может быть в будущем");
+            throw new ValidationException("Логин не может быть пустым или содержать пробелы");
         }
         if (user.getName() == null || user.getName().isBlank()) {
             user.setName(user.getLogin());
-            log.info("User name set to login: {}", user.getLogin());
+        }
+        if (user.getBirthday() != null && user.getBirthday().isAfter(LocalDate.now())) {
+            throw new ValidationException("Дата рождения не может быть в будущем");
         }
     }
+
+    public void addFriend(Long userId, Long friendId) {
+        User user = findById(userId);
+        User friend = findById(friendId);
+
+        user.getFriends().add(friendId);
+        friend.getFriends().add(userId);
+        log.info("Пользователи {} и {} добавили друг друга в друзья", userId, friendId);
+    }
+
+    public void removeFriend(Long userId, Long friendId) {
+        User user = findById(userId);
+        User friend = findById(friendId);
+
+        user.getFriends().remove(friendId);
+        friend.getFriends().remove(userId);
+        log.info("Пользователи {} и {} удалены из друзей", userId, friendId);
+    }
+
+    public List<User> getFriends(Long userId) {
+        User user = findById(userId);
+        return user.getFriends().stream()
+                .map(this::findById)
+                .collect(Collectors.toList());
+    }
+
+    public List<User> getCommonFriends(Long userId, Long otherId) {
+        User user = findById(userId);
+        User otherUser = findById(otherId);
+
+        Set<Long> commonIds = new HashSet<>(user.getFriends());
+        commonIds.retainAll(otherUser.getFriends());
+
+        return commonIds.stream()
+                .map(this::findById)
+                .collect(Collectors.toList());
+    }
+
+    public void delete(Long id) {
+        findById(id); // проверяем, что пользователь существует (иначе NotFoundException -> 404)
+        userStorage.delete(id);
+    }
+
 }
