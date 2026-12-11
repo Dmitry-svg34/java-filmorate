@@ -1,44 +1,51 @@
 package ru.yandex.practicum.filmorate.model;
 
-import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.PastOrPresent;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
-import lombok.EqualsAndHashCode;
-import lombok.Getter;
-import lombok.Setter;
-import lombok.ToString;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 import java.time.LocalDate;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Set;
 
-@Getter
-@Setter
-@EqualsAndHashCode
-@ToString
+@Data
+@Builder
+@AllArgsConstructor
+@NoArgsConstructor
 public class Film {
     private Long id;
 
-    @NotBlank(message = "Name must not be blank")
+    @NotBlank(message = "Название фильма не может быть пустым")
     private String name;
 
-    @Size(max = 200, message = "Description must not be longer than 200 characters")
+    @Size(max = 200, message = "Максимальная длина описания — 200 символов")
     private String description;
 
-    @PastOrPresent(message = "Release date must be in the past")
+    @NotNull(message = "Дата релиза должна быть указана")
     private LocalDate releaseDate;
 
-    @Min(value = 1, message = "Duration must be positive")
+    @Positive(message = "Продолжительность фильма должна быть положительной")
     private Integer duration;
 
+    private Mpa mpa;
+
+    @Builder.Default
+    private LinkedHashSet<Genre> genres = new LinkedHashSet<>();
+
+    @Builder.Default
     private Set<Long> likes = new HashSet<>();
 
-    public void addLike(long userId) {
+    public void addLike(Long userId) {
         likes.add(userId);
     }
 
-    public void removeLike(long userId) {
+    public void removeLike(Long userId) {
         likes.remove(userId);
     }
 }
