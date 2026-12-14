@@ -9,13 +9,14 @@ import ru.yandex.practicum.filmorate.model.Film;
 import ru.yandex.practicum.filmorate.model.Genre;
 import ru.yandex.practicum.filmorate.storage.FilmStorage;
 import ru.yandex.practicum.filmorate.storage.UserStorage;
-import ru.yandex.practicum.filmorate.storage.film.FilmDbStorage;
 import ru.yandex.practicum.filmorate.storage.genre.GenreDbStorage;
 import ru.yandex.practicum.filmorate.storage.mpa.MpaDbStorage;
 
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class FilmService {
@@ -65,18 +66,18 @@ public class FilmService {
         findById(filmId);
         userStorage.findById(userId)
                 .orElseThrow(() -> new NotFoundException("Пользователь с id=" + userId + " не найден"));
-        ((FilmDbStorage) filmStorage).addLike(filmId, userId);
+        filmStorage.addLike(filmId, userId);
     }
 
     public void removeLike(Long filmId, Long userId) {
         findById(filmId);
         userStorage.findById(userId)
                 .orElseThrow(() -> new NotFoundException("Пользователь с id=" + userId + " не найден"));
-        ((FilmDbStorage) filmStorage).removeLike(filmId, userId);
+        filmStorage.removeLike(filmId, userId);
     }
 
     public List<Film> getPopularFilms(int count) {
-        return ((FilmDbStorage) filmStorage).getPopular(count);
+        return filmStorage.getPopular(count);
     }
 
     private void validateFilm(Film film) {
@@ -90,13 +91,12 @@ public class FilmService {
                 throw new ValidationException("Указан несуществующий рейтинг MPA");
             }
         }
-        if (film.getGenres() != null) {
-            for (Genre genre : film.getGenres()) {
-                try {
-                    genreDbStorage.findById(genre.getId());
-                } catch (NotFoundException e) {
-                    throw new ValidationException("Указан несуществующий жанр");
-                }
+        if (film.getGenres() != null && !film.getGenres().isEmpty()) {
+            Set<Integer> genreIds = film.getGenres().stream()
+                    .map(Genre::getId)
+                    .collect(Collectors.toSet());
+            if (genreIds.contains(null) || genreDbStorage.findByIds(genreIds).size() != genreIds.size()) {
+                throw new ValidationException("Указан несуществующий жанр");
             }
         }
     }
