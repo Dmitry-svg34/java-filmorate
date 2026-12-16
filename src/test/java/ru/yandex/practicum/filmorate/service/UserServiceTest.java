@@ -8,8 +8,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import ru.yandex.practicum.filmorate.exception.ValidationException;
 import ru.yandex.practicum.filmorate.model.User;
-// Раскомментируйте при необходимости, если UserService принимает хранилище в конструктор:
-// import ru.yandex.practicum.filmorate.storage.user.InMemoryUserStorage;
+import ru.yandex.practicum.filmorate.storage.InMemoryUserStorage;
 
 import java.time.LocalDate;
 import java.util.Set;
@@ -23,13 +22,11 @@ class UserServiceTest {
 
     @BeforeEach
     void setUp() {
-        // Если у вас конструктор без параметров:
-        userService = new UserService();
-        // Если UserService принимает UserStorage, замените строку выше на:
-        // userService = new UserService(new InMemoryUserStorage());
+        userService = new UserService(new InMemoryUserStorage());
 
-        ValidatorFactory factory = Validation.buildDefaultValidatorFactory();
-        validator = factory.getValidator();
+        try (ValidatorFactory factory = Validation.buildDefaultValidatorFactory()) {
+            validator = factory.getValidator();
+        }
     }
 
     @Test
